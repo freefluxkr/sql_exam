@@ -9,11 +9,13 @@
 
   const LS_KEYS = {
     SUBMISSIONS: 'dmdg_sql_exam_submissions_v1',
-    SETTINGS: 'dmdg_sql_exam_settings_v1',
+    SETTINGS: 'dmdg_sql_exam_settings_v2',
     CUSTOM_QUESTIONS: 'dmdg_sql_exam_custom_questions_v1',
     DEVICE_ID: 'dmdg_sql_exam_device_id_v1',
     ACTIVE_SESSION: 'dmdg_sql_exam_active_session_v1',
   };
+
+  const OPEN_ACCESS_VERSION = '2026-11-10-open';
 
   const DEFAULT_SETTINGS = {
     examTitle: 'SQL 마스터 실전 역량 평가 (Ch05 기초 · Ch06 활용 · Ch07 응용)',
@@ -21,7 +23,8 @@
     sqlTimeLimit: 120,         // 주관식 1문항 2분 (120초)
     passScore: 80,             // 합격 기준 점수 (100점 만점 환산 기준 80점)
     shuffleQuestions: true,    // 응시자마다 문제 순서 섞기
-    blockDuplicateDevice: true, // 동일인(동일 이름 또는 동일 기기) 재응시 차단 (기본 활성화)
+    blockDuplicateDevice: false, // 상시 공개 오픈: 누구나 자유 응시/재응시 허용
+    openAccessVersion: OPEN_ACCESS_VERSION,
     examOpen: true,            // 시험 응시 열림/닫힘
     showExplanationOnResult: true, // 시험 종료 후 결과 화면에서 해설 공개
     updatedAt: new Date().toISOString(),
@@ -88,7 +91,17 @@
     try {
       const doc = await db.collection('sql_exam_config').doc('settings').get();
       if (doc.exists) {
-        const merged = Object.assign({}, DEFAULT_SETTINGS, doc.data());
+        const cloudData = doc.data() || {};
+        let merged = Object.assign({}, DEFAULT_SETTINGS, cloudData);
+        if (cloudData.openAccessVersion !== OPEN_ACCESS_VERSION) {
+          merged = Object.assign({}, merged, {
+            blockDuplicateDevice: false,
+            examOpen: true,
+            openAccessVersion: OPEN_ACCESS_VERSION,
+            updatedAt: new Date().toISOString(),
+          });
+          db.collection('sql_exam_config').doc('settings').set(merged, { merge: true }).catch(function () {});
+        }
         localStorage.setItem(LS_KEYS.SETTINGS, JSON.stringify(merged));
         return merged;
       }
