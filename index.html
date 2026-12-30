@@ -136,9 +136,9 @@
           </div>
         </div>
 
-        <button type="button" onclick="handleVerifyAndShowAnswers()" class="bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white text-xs font-extrabold px-3.5 py-2 rounded-lg border border-emerald-500/40 transition flex items-center gap-1.5" title="응시 완료자 점수 확인 및 저장">
+        <button type="button" id="header-score-btn" onclick="handleHeaderScoreButtonClick()" class="bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white text-xs font-extrabold px-3.5 py-2 rounded-lg border border-emerald-500/40 transition flex items-center gap-1.5" title="응시 완료자 점수 확인 및 저장">
           <i class="fa-solid fa-circle-check"></i>
-          <span>점수 확인</span>
+          <span id="header-score-btn-label">점수 확인</span>
         </button>
         </button>
 
@@ -619,11 +619,45 @@
     </div>
   </div>
 
+  <!-- Score Lookup Modal (Initial Header "점수 확인" Button) -->
+  <div id="score-lookup-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-emerald-500/40 shadow-2xl p-6 space-y-4">
+      <div class="space-y-1">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          저장된 점수 조회
+        </div>
+        <h3 class="text-lg font-black text-white">🔍 본인 이름 점수 확인</h3>
+      </div>
+
+      <p class="text-xs text-slate-300 leading-relaxed">
+        시험 완료 후 본인 이름으로 저장한 점수와 상세 해설을 다시 확인할 수 있습니다.
+      </p>
+
+      <div>
+        <label for="lookup-modal-student-name" class="block text-xs font-bold text-slate-300 mb-1.5">조회할 본인 성명</label>
+        <input id="lookup-modal-student-name" type="text" maxlength="30" placeholder="저장한 본인 이름을 입력하세요 (예: 홍길동)"
+          class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 rounded-xl px-4 py-2.5 text-sm text-white outline-none transition">
+        <div id="lookup-modal-error-msg" class="hidden mt-1.5 text-xs text-rose-400"></div>
+      </div>
+
+      <div class="flex flex-col gap-2 pt-1">
+        <button type="button" id="btn-submit-score-lookup" onclick="submitScoreLookupModal()"
+          class="w-full py-3 rounded-xl font-extrabold text-sm text-slate-950 bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-110 transition">
+          🔍 내 점수 확인하기
+        </button>
+        <button type="button" onclick="closeScoreLookupModal()"
+          class="w-full py-2.5 rounded-xl font-bold text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Scripts -->
   <script src="js/questions-data.js?v=20261104_2"></script>
   <script src="js/grader.js?v=20261104_2"></script>
   <script src="js/storage-service.js?v=20261230_seq"></script>
-  <script src="js/exam-app.js?v=20261230_seq4"></script>
+  <script src="js/exam-app.js?v=20261230_seq5"></script>
 </body>
 </html>
 

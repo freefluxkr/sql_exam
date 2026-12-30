@@ -557,6 +557,129 @@
     }
   }
 
+  async function findSavedSubmissionByName(studentName) {
+    const normInputName = String(studentName || '').replace(/\s+/g, '').toLowerCase();
+    const allSubs = await global.SqlExamStorage.fetchAllSubmissions();
+    const sameNameSubs = allSubs.filter(function (s) {
+      return String(s.studentName || '').replace(/\s+/g, '').toLowerCase() === normInputName;
+    });
+    return (
+      sameNameSubs.find(function (s) {
+        return (
+          String(s.examCategoryFilter || 'ALL') === String(selectedCategory || 'ALL') &&
+          String(s.examTypeFilter || 'all') === String(selectedType || 'all')
+        );
+      }) || sameNameSubs[0] || null
+    );
+  }
+
+  function updateHeaderScoreButton(mode, studentName) {
+    const btn = document.getElementById('header-score-btn');
+    const label = document.getElementById('header-score-btn-label');
+    if (!btn || !label) return;
+    if (mode === 'saved' && studentName) {
+      label.textContent = String(studentName).trim() + ' 점수 확인';
+      btn.className = 'bg-emerald-600/25 hover:bg-emerald-600 text-emerald-200 hover:text-white text-xs font-extrabold px-3.5 py-2 rounded-lg border border-emerald-400 transition flex items-center gap-1.5';
+      btn.setAttribute('title', studentName + ' 님 저장 완료 · 클릭하여 점수 확인/재저장');
+    } else if (mode === 'guest') {
+      label.textContent = 'Guest 점수 확인';
+      btn.className = 'bg-amber-500/20 hover:bg-amber-500 text-amber-200 hover:text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-lg border border-amber-400/60 transition flex items-center gap-1.5';
+      btn.setAttribute('title', '미저장(Guest) 상태 · 클릭하여 본인 이름으로 저장');
+    } else {
+      label.textContent = '점수 확인';
+      btn.className = 'bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white text-xs font-extrabold px-3.5 py-2 rounded-lg border border-emerald-500/40 transition flex items-center gap-1.5';
+      btn.setAttribute('title', '응시 완료자 점수 확인 및 저장');
+    }
+  }
+
+  function openScoreLookupModal() {
+    const modal = document.getElementById('score-lookup-modal');
+    if (!modal) return;
+    const input = document.getElementById('lookup-modal-student-name');
+    const errEl = document.getElementById('lookup-modal-error-msg');
+    const mainNameInput = document.getElementById('input-student-name');
+    if (input) {
+      input.value = (mainNameInput && mainNameInput.value.trim()) ? mainNameInput.value.trim() : '';
+    }
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
+    modal.classList.remove('hidden');
+    setTimeout(function () {
+      if (input) input.focus();
+    }, 60);
+  }
+
+  function closeScoreLookupModal() {
+    const modal = document.getElementById('score-lookup-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function handleHeaderScoreButtonClick() {
+    const viewExamEl = document.getElementById('view-exam');
+    if (examSession || (viewExamEl && !viewExamEl.classList.contains('hidden'))) {
+      showToast('⛔ 시험 응시 진행 중에는 점수 확인을 할 수 없습니다. 시험 제출을 먼저 완료해 주세요.');
+      return;
+    }
+    const viewResultEl = document.getElementById('view-result');
+    if (lastFinishedSubmission && viewResultEl && !viewResultEl.classList.contains('hidden')) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      openSaveScoreModal(lastFinishedSubmission);
+      return;
+    }
+    openScoreLookupModal();
+  }
+
+  async function submitScoreLookupModal() {
+    const input = document.getElementById('lookup-modal-student-name');
+    const errEl = document.getElementById('lookup-modal-error-msg');
+    const btn = document.getElementById('btn-submit-score-lookup');
+    const studentName = input ? input.value.trim() : '';
+    if (!studentName) {
+      if (errEl) {
+        errEl.textContent = '조회할 본인 성명을 입력해 주세요.';
+        errEl.classList.remove('hidden');
+      }
+      if (input) input.focus();
+      return;
+    }
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '조회 중...';
+    }
+    try {
+      const matchedSub = await findSavedSubmissionByName(studentName);
+      if (!matchedSub) {
+        if (errEl) {
+          errEl.textContent = '⛔ [' + studentName + '] 님 이름으로 저장된 시험 기록이 없습니다. 시험 완료 후 [본인 이름으로 저장하기]를 진행해 주세요.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      const mainNameInput = document.getElementById('input-student-name');
+      if (mainNameInput) mainNameInput.value = matchedSub.studentName || studentName;
+      closeScoreLookupModal();
+      lastFinishedSubmission = matchedSub;
+      pendingUnsavedSubmission = null;
+      isCurrentResultSaved = true;
+      renderResultView(matchedSub, true);
+      updateHeaderScoreButton('saved', matchedSub.studentName);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('✅ [' + matchedSub.studentName + '] 님 저장된 점수를 불러왔습니다.');
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = '조회 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err);
+        errEl.classList.remove('hidden');
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '🔍 내 점수 확인하기';
+      }
+    }
+  }
+
   function updateResultSaveBanner(submission, isSaved) {
     const bannerEl = document.getElementById('res-save-status-banner');
     if (!bannerEl) return;
@@ -645,6 +768,7 @@
       const resNameEl = document.getElementById('res-student-name');
       if (resNameEl) resNameEl.textContent = saved.studentName;
       updateResultSaveBanner(saved, true);
+      updateHeaderScoreButton('saved', saved.studentName);
 
       const modal = document.getElementById('save-score-modal');
       if (modal) modal.classList.add('hidden');
@@ -668,6 +792,7 @@
     if (modal) modal.classList.add('hidden');
     if (!isCurrentResultSaved) {
       updateResultSaveBanner(pendingUnsavedSubmission || lastFinishedSubmission, false);
+      updateHeaderScoreButton('guest');
       showToast('저장하지 않고 점수·해설을 표시합니다. 추후 확인하려면 상단 [지금 본인 이름으로 저장하기]를 눌러주세요.');
     }
   }
@@ -693,6 +818,7 @@
     examSession = null;
 
     renderResultView(draft, false);
+    updateHeaderScoreButton('guest');
     openSaveScoreModal(draft);
   }
 
@@ -1030,12 +1156,7 @@
     const studentName = nameInput ? nameInput.value.trim() : '';
 
     if (!studentName) {
-      if (errorEl) {
-        errorEl.textContent = '⚠️ 응시 완료 여부를 확인하기 위해 먼저 [응시자 성명] 입력란에 본인 성명을 입력한 뒤 [점수 확인] 버튼을 눌러주세요.';
-        errorEl.classList.remove('hidden');
-      }
-      showToast('⚠️ 먼저 응시자 성명을 입력한 뒤 [점수 확인]을 눌러주세요.');
-      if (nameInput) nameInput.focus();
+      openScoreLookupModal();
       return;
     }
 
@@ -1065,6 +1186,7 @@
     pendingUnsavedSubmission = null;
     isCurrentResultSaved = true;
     renderResultView(matchedSub, true);
+    updateHeaderScoreButton('saved', matchedSub.studentName);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     openSaveScoreModal(matchedSub);
     showToast('✅ 저장된 응시 기록을 불러왔습니다. 점수 확인 및 저장 여부를 선택해 주세요.');
@@ -1159,6 +1281,16 @@
       }
     } catch (_) {}
 
+    const lookupNameInput = document.getElementById('lookup-modal-student-name');
+    if (lookupNameInput) {
+      lookupNameInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitScoreLookupModal();
+        }
+      });
+    }
+
     const saveNameInput = document.getElementById('save-modal-student-name');
     if (saveNameInput) {
       saveNameInput.addEventListener('keydown', function (e) {
@@ -1193,5 +1325,9 @@
   global.openSaveScoreModal = openSaveScoreModal;
   global.confirmSaveExamResult = confirmSaveExamResult;
   global.skipSaveExamResult = skipSaveExamResult;
+  global.handleHeaderScoreButtonClick = handleHeaderScoreButtonClick;
+  global.openScoreLookupModal = openScoreLookupModal;
+  global.closeScoreLookupModal = closeScoreLookupModal;
+  global.submitScoreLookupModal = submitScoreLookupModal;
 })(window);
 
