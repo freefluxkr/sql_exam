@@ -621,6 +621,7 @@
     }
     try {
       const toSave = Object.assign({}, target, { studentName: cleanName });
+      delete toSave.id;
       const saved = await global.SqlExamStorage.saveSubmission(toSave);
       lastFinishedSubmission = saved;
       pendingUnsavedSubmission = null;
@@ -650,9 +651,10 @@
   function skipSaveExamResult() {
     const modal = document.getElementById('save-score-modal');
     if (modal) modal.classList.add('hidden');
-    isCurrentResultSaved = false;
-    updateResultSaveBanner(pendingUnsavedSubmission || lastFinishedSubmission, false);
-    showToast('저장하지 않고 점수·해설을 표시합니다. 추후 확인하려면 상단 [지금 본인 이름으로 저장하기]를 눌러주세요.');
+    if (!isCurrentResultSaved) {
+      updateResultSaveBanner(pendingUnsavedSubmission || lastFinishedSubmission, false);
+      showToast('저장하지 않고 점수·해설을 표시합니다. 추후 확인하려면 상단 [지금 본인 이름으로 저장하기]를 눌러주세요.');
+    }
   }
 
   async function finalizeExamSubmission() {
@@ -996,16 +998,15 @@
     // 1. 시험 응시 진행 중인 경우 차단
     const viewExamEl = document.getElementById('view-exam');
     if (examSession || (viewExamEl && !viewExamEl.classList.contains('hidden'))) {
-      showToast('⛔ 시험 응시 진행 중에는 정답 및 해설을 볼 수 없습니다. 시험 제출을 먼저 완료해 주세요.');
+      showToast('⛔ 시험 응시 진행 중에는 점수 확인을 할 수 없습니다. 시험 제출을 먼저 완료해 주세요.');
       return;
     }
 
-    // 2. 이미 결과 화면이 열려 있는 경우 해설 영역으로 스크롤
+    // 2. 이미 결과 화면이 열려 있는 경우 상단 점수 영역으로 이동 후 저장 여부 팝업 표시
     const viewResultEl = document.getElementById('view-result');
     if (lastFinishedSubmission && viewResultEl && !viewResultEl.classList.contains('hidden')) {
-      const reviewSec = document.getElementById('res-review-section');
-      if (reviewSec) reviewSec.scrollIntoView({ behavior: 'smooth' });
-      showToast('✅ 아래에서 문항별 정답과 상세 해설을 확인하세요.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      openSaveScoreModal(lastFinishedSubmission);
       return;
     }
 
@@ -1015,10 +1016,10 @@
 
     if (!studentName) {
       if (errorEl) {
-        errorEl.textContent = '⚠️ 응시 완료 여부를 확인하기 위해 먼저 [응시자 성명] 입력란에 본인 성명을 입력한 뒤 [정답 확인] 버튼을 눌러주세요.';
+        errorEl.textContent = '⚠️ 응시 완료 여부를 확인하기 위해 먼저 [응시자 성명] 입력란에 본인 성명을 입력한 뒤 [점수 확인] 버튼을 눌러주세요.';
         errorEl.classList.remove('hidden');
       }
-      showToast('⚠️ 먼저 응시자 성명을 입력한 뒤 [정답 확인]을 눌러주세요.');
+      showToast('⚠️ 먼저 응시자 성명을 입력한 뒤 [점수 확인]을 눌러주세요.');
       if (nameInput) nameInput.focus();
       return;
     }
@@ -1049,11 +1050,9 @@
     pendingUnsavedSubmission = null;
     isCurrentResultSaved = true;
     renderResultView(matchedSub, true);
-    setTimeout(function () {
-      const reviewSec = document.getElementById('res-review-section');
-      if (reviewSec) reviewSec.scrollIntoView({ behavior: 'smooth' });
-    }, 150);
-    showToast('✅ 응시 완료 기록이 확인되어 정답 및 상세 해설을 표시합니다.');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    openSaveScoreModal(matchedSub);
+    showToast('✅ 저장된 응시 기록을 불러왔습니다. 점수 확인 및 저장 여부를 선택해 주세요.');
   }
 
   function returnToStartScreen() {
