@@ -269,6 +269,7 @@
     const gridEl = document.getElementById('exam-q-grid');
     if (!gridEl || !examSession) return;
     gridEl.innerHTML = '';
+    let currentPill = null;
 
     examSession.questions.forEach(function (q, idx) {
       const pill = document.createElement('div');
@@ -279,6 +280,7 @@
         'h-8 rounded-lg text-xs code-font font-bold flex items-center justify-center select-none border ';
       if (isCurrent) {
         cls += 'bg-cyan-500/25 text-cyan-300 border-cyan-400 ring-2 ring-cyan-500/30';
+        currentPill = pill;
       } else if (isDone) {
         cls += 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 opacity-80';
       } else {
@@ -293,6 +295,19 @@
       pill.textContent = String(idx + 1).padStart(2, '0');
       gridEl.appendChild(pill);
     });
+
+    if (currentPill) {
+      requestAnimationFrame(function () {
+        const gridRect = gridEl.getBoundingClientRect();
+        const pillRect = currentPill.getBoundingClientRect();
+        const targetTop =
+          gridEl.scrollTop +
+          (pillRect.top - gridRect.top) -
+          gridEl.clientHeight / 2 +
+          pillRect.height / 2;
+        gridEl.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+      });
+    }
   }
 
   function renderCurrentExamQuestion() {
