@@ -10,7 +10,7 @@
   'use strict';
 
   let selectedCategory = 'ALL';
-  let selectedType = 'choice';
+  let selectedType = 'all';
 
   // Active Exam State
   let examSession = null;

@@ -321,9 +321,9 @@
                 </label>
                 <div class="grid grid-cols-1 gap-2" id="type-select-group">
                   <button type="button" onclick="selectStartFilter('type', 'choice')" data-type="choice"
-                    class="type-opt-btn bg-cyan-600/25 text-cyan-200 border border-cyan-400 font-bold text-xs py-2.5 px-3.5 rounded-xl transition flex items-center justify-between">
+                    class="type-opt-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 font-semibold text-xs py-2.5 px-3.5 rounded-xl transition flex items-center justify-between">
                     <span><i class="fa-solid fa-list-ol mr-2"></i>객관식 문제 (문항당 1분 제한)</span>
-                    <span id="badge-cnt-choice" class="code-font bg-cyan-500/30 px-2 py-0.5 rounded text-cyan-200">45문항</span>
+                    <span id="badge-cnt-choice" class="code-font bg-slate-800 px-2 py-0.5 rounded text-slate-400">45문항</span>
                   </button>
                   <button type="button" onclick="selectStartFilter('type', 'sql')" data-type="sql"
                     class="type-opt-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 font-semibold text-xs py-2.5 px-3.5 rounded-xl transition flex items-center justify-between">
@@ -331,9 +331,9 @@
                     <span id="badge-cnt-sql" class="code-font bg-slate-800 px-2 py-0.5 rounded text-slate-400">45문항</span>
                   </button>
                   <button type="button" onclick="selectStartFilter('type', 'all')" data-type="all"
-                    class="type-opt-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 font-semibold text-xs py-2.5 px-3.5 rounded-xl transition flex items-center justify-between">
+                    class="type-opt-btn bg-cyan-600/25 text-cyan-200 border border-cyan-400 font-bold text-xs py-2.5 px-3.5 rounded-xl transition flex items-center justify-between">
                     <span><i class="fa-solid fa-layer-group mr-2"></i>객관식 + 주관식 통합 응시</span>
-                    <span id="badge-cnt-all" class="code-font bg-slate-800 px-2 py-0.5 rounded text-slate-400">90문항</span>
+                    <span id="badge-cnt-all" class="code-font bg-cyan-500/30 px-2 py-0.5 rounded text-cyan-200">90문항</span>
                   </button>
                 </div>
               </div>
@@ -342,11 +342,11 @@
               <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between text-xs">
                 <div>
                   <span class="text-slate-400 block">선택된 시험 구성</span>
-                  <span id="start-summary-title" class="font-bold text-white text-sm">전체 단원 · 객관식 45문항</span>
+                  <span id="start-summary-title" class="font-bold text-white text-sm">전체 단원 · 객관식+주관식 통합 90문항</span>
                 </div>
                 <div class="text-right">
                   <span class="text-slate-400 block">최대 제한 시간</span>
-                  <span id="start-summary-time" class="code-font font-bold text-cyan-400 text-sm">45분 (문항당 1분)</span>
+                  <span id="start-summary-time" class="code-font font-bold text-cyan-400 text-sm">최대 135분</span>
                 </div>
               </div>
 
@@ -622,7 +622,7 @@
   <script src="js/questions-data.js?v=20261104_2"></script>
   <script src="js/grader.js?v=20261104_2"></script>
   <script src="js/storage-service.js?v=20261230_seq"></script>
-  <script src="js/exam-app.js?v=20261230_seq"></script>
+  <script src="js/exam-app.js?v=20261230_seq2"></script>
 </body>
 </html>
 
