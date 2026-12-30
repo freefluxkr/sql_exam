@@ -18,6 +18,8 @@
   let currentSelectedChoice = null;
   let isSubmittingQuestion = false;
   let lastFinishedSubmission = null;
+  let pendingUnsavedSubmission = null;
+  let isCurrentResultSaved = false;
   let currentReviewFilter = 'all';
 
   function escapeHtml(str) {
@@ -166,24 +168,33 @@
       const normName = studentName.replace(/\s+/g, '').toLowerCase();
 
       const dupNameSub = allSubs.find(function (s) {
-        return String(s.studentName || '').replace(/\s+/g, '').toLowerCase() === normName;
+        return (
+          String(s.studentName || '').replace(/\s+/g, '').toLowerCase() === normName &&
+          String(s.examCategoryFilter || 'ALL') === String(selectedCategory || 'ALL') &&
+          String(s.examTypeFilter || 'all') === String(selectedType || 'all')
+        );
       });
       if (dupNameSub) {
         if (errorEl) {
           errorEl.textContent =
-            '이미 [' + studentName + '] 성명으로 제출된 응시 기록이 존재하여 재응시가 불가능합니다. (재응시가 필요한 경우 관리자에게 기록 삭제를 요청하세요)';
+            '이미 [' + studentName + '] 성명으로 동일한 단원·유형 응시 기록이 존재합니다. 다른 단원/유형을 선택하시거나 관리자에게 기록 삭제를 요청하세요.';
           errorEl.classList.remove('hidden');
         }
         return;
       }
 
       const dupDeviceSub = allSubs.find(function (s) {
-        return s.deviceId && s.deviceId === existingDeviceId;
+        return (
+          s.deviceId &&
+          s.deviceId === existingDeviceId &&
+          String(s.examCategoryFilter || 'ALL') === String(selectedCategory || 'ALL') &&
+          String(s.examTypeFilter || 'all') === String(selectedType || 'all')
+        );
       });
       if (dupDeviceSub) {
         if (errorEl) {
           errorEl.textContent =
-            '이미 이 기기(브라우저)에서 [' + dupDeviceSub.studentName + '] 성명으로 시험을 응시하셨습니다. 동일 기기 재응시는 불가능합니다.';
+            '이미 이 기기(브라우저)에서 [' + dupDeviceSub.studentName + '] 성명으로 동일한 단원·유형을 응시하셨습니다. 다른 단원/유형을 선택해 주세요.';
           errorEl.classList.remove('hidden');
         }
         return;
@@ -531,11 +542,124 @@
     }
   }
 
+  function updateResultSaveBanner(submission, isSaved) {
+    const bannerEl = document.getElementById('res-save-status-banner');
+    if (!bannerEl) return;
+    if (isSaved) {
+      const cloudNote =
+        submission && submission.savedToCloud === false
+          ? ' (현재 브라우저 저장 · 네트워크 복구 시 재시도 필요)'
+          : '';
+      bannerEl.className =
+        'mt-4 rounded-xl border border-emerald-500/40 bg-emerald-950/35 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-200';
+      bannerEl.innerHTML =
+        '<span><i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><strong>' +
+        escapeHtml((submission && submission.studentName) || '') +
+        '</strong> 님 이름으로 점수가 저장되었습니다. 추후 본인 이름으로 점수·해설 조회 및 A.C.E.S 연동이 가능합니다.' +
+        cloudNote +
+        '</span>';
+    } else {
+      bannerEl.className =
+        'mt-4 rounded-xl border border-amber-500/50 bg-amber-950/35 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200';
+      bannerEl.innerHTML =
+        '<span><i class="fa-solid fa-triangle-exclamation text-amber-400 mr-1.5"></i>현재 결과는 <strong>저장되지 않았습니다.</strong> 추후 본인 이름으로 다시 확인하거나 A.C.E.S에 연동하려면 저장해 주세요.</span>' +
+        '<button type="button" onclick="openSaveScoreModal()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold px-3.5 py-1.5 rounded-lg transition shrink-0">' +
+        '💾 지금 본인 이름으로 저장하기</button>';
+    }
+  }
+
+  function openSaveScoreModal(submission) {
+    const target = submission || pendingUnsavedSubmission || lastFinishedSubmission;
+    if (!target) return;
+    const modal = document.getElementById('save-score-modal');
+    if (!modal) return;
+    const summaryEl = document.getElementById('save-modal-score-summary');
+    const nameInput = document.getElementById('save-modal-student-name');
+    const errEl = document.getElementById('save-modal-error-msg');
+    const statusLabel = target.passed ? 'PASS (합격)' : 'FAIL (미달)';
+    const statusColor = target.passed ? 'text-emerald-300' : 'text-rose-300';
+    if (summaryEl) {
+      summaryEl.innerHTML =
+        '<div class="text-xs text-slate-400 mb-1">' + escapeHtml(target.examModeLabel || '') + '</div>' +
+        '<div class="flex items-baseline justify-between gap-2">' +
+        '<span class="code-font text-2xl font-black text-white">' + escapeHtml(String(target.score100)) + '점 <span class="text-xs font-bold text-slate-400">/ 100점</span></span>' +
+        '<span class="text-xs font-extrabold ' + statusColor + '">' + statusLabel + ' · ' + escapeHtml(String(target.correctCount)) + '/' + escapeHtml(String(target.totalQuestions)) + '문항</span>' +
+        '</div>';
+    }
+    if (nameInput) {
+      nameInput.value = target.studentName || '';
+    }
+    if (errEl) {
+      errEl.classList.add('hidden');
+      errEl.textContent = '';
+    }
+    modal.classList.remove('hidden');
+    setTimeout(function () {
+      if (nameInput) nameInput.focus();
+    }, 60);
+  }
+
+  async function confirmSaveExamResult() {
+    const target = pendingUnsavedSubmission || lastFinishedSubmission;
+    if (!target) return;
+    const nameInput = document.getElementById('save-modal-student-name');
+    const errEl = document.getElementById('save-modal-error-msg');
+    const btn = document.getElementById('btn-confirm-save-score');
+    const cleanName = nameInput ? nameInput.value.trim() : '';
+    if (!cleanName) {
+      if (errEl) {
+        errEl.textContent = '추후 조회를 위해 저장할 본인 성명을 입력해 주세요.';
+        errEl.classList.remove('hidden');
+      }
+      if (nameInput) nameInput.focus();
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '저장 중...';
+    }
+    try {
+      const toSave = Object.assign({}, target, { studentName: cleanName });
+      const saved = await global.SqlExamStorage.saveSubmission(toSave);
+      lastFinishedSubmission = saved;
+      pendingUnsavedSubmission = null;
+      isCurrentResultSaved = true;
+
+      const resNameEl = document.getElementById('res-student-name');
+      if (resNameEl) resNameEl.textContent = saved.studentName;
+      updateResultSaveBanner(saved, true);
+
+      const modal = document.getElementById('save-score-modal');
+      if (modal) modal.classList.add('hidden');
+
+      showToast('✅ [' + cleanName + '] 님 이름으로 점수가 저장되었습니다. 추후 본인 이름으로 조회 및 A.C.E.S 연동이 가능합니다.');
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = '저장 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err);
+        errEl.classList.remove('hidden');
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '💾 본인 이름으로 저장하기';
+      }
+    }
+  }
+
+  function skipSaveExamResult() {
+    const modal = document.getElementById('save-score-modal');
+    if (modal) modal.classList.add('hidden');
+    isCurrentResultSaved = false;
+    updateResultSaveBanner(pendingUnsavedSubmission || lastFinishedSubmission, false);
+    showToast('저장하지 않고 점수·해설을 표시합니다. 추후 확인하려면 상단 [지금 본인 이름으로 저장하기]를 눌러주세요.');
+  }
+
   async function finalizeExamSubmission() {
     if (!examSession) return;
     global.SqlExamStorage.saveActiveSession(null);
 
-    const savedSubmission = await global.SqlExamStorage.saveSubmission({
+    const draft = {
       studentName: examSession.studentName,
       examCategoryFilter: examSession.categoryFilter,
       examTypeFilter: examSession.typeFilter,
@@ -543,12 +667,16 @@
       startedAt: examSession.startedAt,
       submittedAt: new Date().toISOString(),
       details: examSession.details,
-    });
+    };
+    global.SqlExamStorage.recomputeSubmissionSummary(draft);
 
-    lastFinishedSubmission = savedSubmission;
+    pendingUnsavedSubmission = draft;
+    lastFinishedSubmission = draft;
+    isCurrentResultSaved = false;
     examSession = null;
 
-    renderResultView(savedSubmission);
+    renderResultView(draft, false);
+    openSaveScoreModal(draft);
   }
 
   function formatTablePreviewHtml(tableObj) {
@@ -581,7 +709,7 @@
     );
   }
 
-  function renderResultView(submission) {
+  function renderResultView(submission, isSaved) {
     document.getElementById('view-start').classList.add('hidden');
     document.getElementById('view-exam').classList.add('hidden');
     document.getElementById('view-result').classList.remove('hidden');
@@ -596,6 +724,9 @@
     document.getElementById('res-score-100').textContent = String(submission.score100);
     document.getElementById('res-correct-Summary').textContent =
       submission.correctCount + ' / ' + submission.totalQuestions + '문항 (' + submission.earnedPoints + '/' + submission.maxPoints + '점)';
+
+    const savedFlag = typeof isSaved === 'boolean' ? isSaved : isCurrentResultSaved;
+    updateResultSaveBanner(submission, savedFlag);
 
     const totalSec = submission.totalElapsedSec || 0;
     const mins = Math.floor(totalSec / 60);
@@ -894,21 +1025,30 @@
 
     const normInputName = studentName.replace(/\s+/g, '').toLowerCase();
     const allSubs = await global.SqlExamStorage.fetchAllSubmissions();
-    const matchedSub = allSubs.find(function (s) {
+    const sameNameSubs = allSubs.filter(function (s) {
       return String(s.studentName || '').replace(/\s+/g, '').toLowerCase() === normInputName;
     });
+    const matchedSub =
+      sameNameSubs.find(function (s) {
+        return (
+          String(s.examCategoryFilter || 'ALL') === String(selectedCategory || 'ALL') &&
+          String(s.examTypeFilter || 'all') === String(selectedType || 'all')
+        );
+      }) || sameNameSubs[0];
 
     if (!matchedSub) {
       if (errorEl) {
-        errorEl.textContent = '⛔ 입력하신 성명으로는 아직 시험 응시 완료 기록이 확인되지 않습니다. 정답 및 해설은 시험 응시를 완료한 사람만 볼 수 있습니다.';
+        errorEl.textContent = '⛔ 입력하신 성명으로는 저장된 시험 완료 기록이 확인되지 않습니다. 시험 완료 후 [본인 이름으로 저장하기]를 진행해 주세요.';
         errorEl.classList.remove('hidden');
       }
-      showToast('⛔ 응시 완료 기록이 없어 정답 및 해설을 열람할 수 없습니다.');
+      showToast('⛔ 저장된 응시 완료 기록이 없어 점수 및 해설을 열람할 수 없습니다.');
       return;
     }
 
     lastFinishedSubmission = matchedSub;
-    renderResultView(matchedSub);
+    pendingUnsavedSubmission = null;
+    isCurrentResultSaved = true;
+    renderResultView(matchedSub, true);
     setTimeout(function () {
       const reviewSec = document.getElementById('res-review-section');
       if (reviewSec) reviewSec.scrollIntoView({ behavior: 'smooth' });
@@ -997,6 +1137,24 @@
     updateStartFilterSummaryUI();
     initAntiCopyProtection();
 
+    try {
+      const prefillName = new URLSearchParams(window.location.search).get('student');
+      const nameInput = document.getElementById('input-student-name');
+      if (prefillName && nameInput && !nameInput.value) {
+        nameInput.value = prefillName.trim();
+      }
+    } catch (_) {}
+
+    const saveNameInput = document.getElementById('save-modal-student-name');
+    if (saveNameInput) {
+      saveNameInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          confirmSaveExamResult();
+        }
+      });
+    }
+
     const savedSession = global.SqlExamStorage.getActiveSession();
     if (
       savedSession &&
@@ -1018,5 +1176,8 @@
   global.filterResultReview = filterResultReview;
   global.returnToStartScreen = returnToStartScreen;
   global.handleVerifyAndShowAnswers = handleVerifyAndShowAnswers;
+  global.openSaveScoreModal = openSaveScoreModal;
+  global.confirmSaveExamResult = confirmSaveExamResult;
+  global.skipSaveExamResult = skipSaveExamResult;
 })(window);
 

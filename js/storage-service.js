@@ -15,7 +15,7 @@
     ACTIVE_SESSION: 'dmdg_sql_exam_active_session_v1',
   };
 
-  const OPEN_ACCESS_VERSION = '2026-11-10-open';
+  const OPEN_ACCESS_VERSION = '2026-12-30-open';
 
   const DEFAULT_SETTINGS = {
     examTitle: 'SQL 마스터 실전 역량 평가 (Ch05 기초 · Ch06 활용 · Ch07 응용)',
@@ -248,12 +248,23 @@
     const deviceId = getDeviceId();
     const cleanName = String(submissionData.studentName || '').trim();
 
-    // Check duplicate name or device
+    const cleanCat = String(submissionData.examCategoryFilter || 'ALL');
+    const cleanType = String(submissionData.examTypeFilter || 'all');
+
+    // Check duplicate name or device (scoped by category + type so unit-by-unit exams are distinct)
     const isDuplicateName = list.some(function (s) {
-      return String(s.studentName || '').trim() === cleanName;
+      return (
+        String(s.studentName || '').trim() === cleanName &&
+        String(s.examCategoryFilter || 'ALL') === cleanCat &&
+        String(s.examTypeFilter || 'all') === cleanType
+      );
     });
     const isDuplicateDevice = list.some(function (s) {
-      return s.deviceId === deviceId;
+      return (
+        s.deviceId === deviceId &&
+        String(s.examCategoryFilter || 'ALL') === cleanCat &&
+        String(s.examTypeFilter || 'all') === cleanType
+      );
     });
 
     const record = Object.assign({}, submissionData, {
@@ -273,16 +284,18 @@
       broadcastChannel.postMessage({ type: 'SUBMISSION_ADDED', payload: record });
     }
 
+    let savedToCloud = false;
     const db = initFirebase();
     if (db) {
       try {
         await db.collection('sql_exam_submissions').doc(record.id).set(record);
+        savedToCloud = true;
       } catch (err) {
         console.warn('[StorageService] Firestore save skipped (local saved):', err.message);
       }
     }
 
-    return record;
+    return Object.assign({}, record, { savedToCloud: savedToCloud });
   }
 
   async function fetchAllSubmissions() {

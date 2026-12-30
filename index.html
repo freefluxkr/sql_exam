@@ -361,7 +361,7 @@
               <button type="button" id="btn-check-answers" onclick="handleVerifyAndShowAnswers()"
                 class="w-full bg-slate-900 hover:bg-emerald-600/25 text-emerald-300 hover:text-emerald-200 border border-emerald-500/40 font-extrabold text-sm py-3 px-6 rounded-xl transition flex items-center justify-center gap-2">
                 <i class="fa-solid fa-book-open-reader"></i>
-                <span>정답 확인 · 정답 및 해설 보기 (응시 완료자 전용)</span>
+                <span>내 점수 확인 · 정답 및 해설 보기 (저장된 본인 이름 조회)</span>
               </button>
             </form>
           </div>
@@ -510,7 +510,7 @@
               <span id="res-student-name" class="text-cyan-400"></span>님의 평가 결과 리포트
             </h2>
             <p class="text-xs sm:text-sm text-slate-400 mt-1">
-              채점 결과가 저장되었습니다. 아래에서 영역별 성취도와 문항별 상세 해설을 확인하세요.
+              채점 결과를 바로 확인하실 수 있습니다. 아래에서 영역별 성취도와 문항별 상세 해설을 확인하세요.
             </p>
           </div>
 
@@ -531,6 +531,8 @@
             </div>
           </div>
         </div>
+
+        <div id="res-save-status-banner" class="mt-4"></div>
 
         <!-- Area Breakdown Cards (SQL 기초 / 활용 / 응용) -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-6 border-t border-slate-800" id="res-area-cards"></div>
@@ -580,11 +582,47 @@
     <span id="toast-message">제한 시간이 종료되어 답안이 자동 제출되었습니다.</span>
   </div>
 
+  <!-- Save Score Confirmation Modal -->
+  <div id="save-score-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-cyan-500/40 shadow-2xl p-6 space-y-4">
+      <div class="space-y-1">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+          평가 채점 완료
+        </div>
+        <h3 class="text-lg font-black text-white">💾 본인 이름으로 점수를 저장할까요?</h3>
+      </div>
+
+      <div id="save-modal-score-summary" class="rounded-xl bg-slate-950 border border-slate-800 p-4"></div>
+
+      <p class="text-xs text-slate-300 leading-relaxed">
+        본인 이름으로 저장하시면 추후 이 화면과 <strong>A.C.E.S 직무진단</strong>에서 점수와 성적표를 다시 확인·연동할 수 있습니다. 저장하지 않아도 이번 화면에서 점수와 해설을 바로 볼 수 있습니다.
+      </p>
+
+      <div>
+        <label for="save-modal-student-name" class="block text-xs font-bold text-slate-300 mb-1.5">저장할 본인 성명</label>
+        <input id="save-modal-student-name" type="text" maxlength="30" placeholder="본인 이름을 입력하세요 (예: 홍길동)"
+          class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 rounded-xl px-4 py-2.5 text-sm text-white outline-none transition">
+        <div id="save-modal-error-msg" class="hidden mt-1.5 text-xs text-rose-400"></div>
+      </div>
+
+      <div class="flex flex-col gap-2 pt-1">
+        <button type="button" id="btn-confirm-save-score" onclick="confirmSaveExamResult()"
+          class="w-full py-3 rounded-xl font-extrabold text-sm text-slate-950 bg-gradient-to-r from-cyan-400 to-emerald-400 hover:brightness-110 transition">
+          💾 본인 이름으로 저장하기
+        </button>
+        <button type="button" onclick="skipSaveExamResult()"
+          class="w-full py-2.5 rounded-xl font-bold text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
+          저장하지 않고 결과만 보기
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Scripts -->
   <script src="js/questions-data.js?v=20261104_2"></script>
   <script src="js/grader.js?v=20261104_2"></script>
-  <script src="js/storage-service.js?v=20261110_open"></script>
-  <script src="js/exam-app.js?v=20261104_2"></script>
+  <script src="js/storage-service.js?v=20261230_seq"></script>
+  <script src="js/exam-app.js?v=20261230_seq"></script>
 </body>
 </html>
 
